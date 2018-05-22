@@ -18,14 +18,12 @@
 
 5. Option (1): 
 If you have the raw csv files of EU-SILC UDB longitudinal data and codes that import them into SAS, edit the following lines which point to your import SAS codes:
-
-`%let dincl = C:\path\to-your\D-file-codes;`
-
-`%let hincl = C:\path\to-your\H-file-codes;`
-
-`%let pincl = C:\path\to-your\P-file-codes;`
-
-`%let rincl = C:\path\to-your\R-file-codes;`
+```SAS
+%let dincl = C:\path\to-your\D-file-codes;
+%let hincl = C:\path\to-your\H-file-codes;
+%let pincl = C:\path\to-your\P-file-codes;
+%let rincl = C:\path\to-your\R-file-codes;
+```
 
 > Note that the import codes must be split according to the four EU-SILC file types (D, H, P and R). An example of a typical import code provided by Eurostat is found in the Appendix. Make sure that the codes themselves produce the correctly named datasets (e.g. dfile7, rfile10, pfile13, etc.) and point to the appropriate file directory.
 
@@ -34,13 +32,12 @@ If you have the raw csv files of EU-SILC UDB longitudinal data and codes that im
 5. Option (2): 
 If you have existing SAS files of the EU-SILC UDB longitudinal data, edit the following lines which point to your files:
 
-`libname dfiles "C:\path\to-your\d-file-data";`
-
-`libname hfiles "C:\path\to-your\h-file-data";`
-
-`libname pfiles "C:\path\to-your\p-file-data";`
-
-`libname rfiles "C:\path\to-your\r-file-data";`
+```SAS
+libname dfiles "C:\path\to-your\d-file-data";
+libname hfiles "C:\path\to-your\h-file-data";
+libname pfiles "C:\path\to-your\p-file-data";
+libname rfiles "C:\path\to-your\r-file-data";
+```
 
 Make sure that the files are named correctly (e.g. hfile6, dfile10, rfile11, etc.). You have to use different folders for the four different file types.
 
