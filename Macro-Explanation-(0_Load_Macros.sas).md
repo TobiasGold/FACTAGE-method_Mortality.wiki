@@ -311,6 +311,7 @@ run;
 
 data households;
 merge eusilc.h_base eusilc.d_base (in=inD);
+by Country HH_ID Year_Survey;
 if inD;
 run;
 
@@ -324,12 +325,13 @@ run;
 
 data persons;
 merge eusilc.p_base eusilc.r_base (in=inR);
+by Country PS_ID Year_Survey;
 if inR;
 run;
 
 /* fix reassigned IDs */
 
-proc sort data=persons out=persons_sort (rename=(PS_ID=old_PS_ID));
+	proc sort data=persons out=persons_sort (rename=(PS_ID=old_PS_ID));
 	by Country PS_ID rb090 rb080 rb070 HH_ID Year_Survey;
 	run;
 
