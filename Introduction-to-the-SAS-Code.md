@@ -13,7 +13,8 @@ Since this code is written in SAS there are two initial situations you can be in
 
 ***
 
-1. If you have the raw csv files, normally Eurostat will provide you with SAS codes to load those files correctly. An example is given in the Appendix. Normally, the first two lines of code are something like this data `WORK.DFILE; infile "C:\some\path\d12.csv"`. You have to change this to data `WORK.DFILE12; infile "C:\your\path\d12.csv"`. The digit(s) you have to append to the file name are [release year minus 2000]. So if you load the 2012 release of the D file, then the generated SAS file has to be named `DFILE12`, and if you load the 2006 release of the R file, then the generated SAS file has to be named `RFILE6`.
+## 1. csv files:
+If you have the raw csv files, normally Eurostat will provide you with SAS codes to load those files correctly. An example is given in the Appendix. Normally, the first two lines of code are something like this data `WORK.DFILE; infile "C:\some\path\d12.csv"`. You have to change this to data `WORK.DFILE12; infile "C:\your\path\d12.csv"`. The digit(s) you have to append to the file name are [release year minus 2000]. So if you load the 2012 release of the D file, then the generated SAS file has to be named `DFILE12`, and if you load the 2006 release of the R file, then the generated SAS file has to be named `RFILE6`.
 
 > Notes:
 > * You have to change every SAS file name and path to the csv file!
@@ -21,7 +22,8 @@ Since this code is written in SAS there are two initial situations you can be in
 > * The specification of the WORK library (working directory) may be omitted, for this is the default library in SAS. 
 
 
-2. If you have the sas7bdat files already rename them like in option (1). The naming convention is [letter of the file type] + “file” + [release year minus 2000]. So if you have the D file of the 2012 release, then the file has to be named `DFILE12.sas7bdat` (again, uppercase or lowercase does not matter). Other examples would be: `rfile6.sas7bdat`, `PFILE9.sas7bdat`, `Hfile10.sas7bdat`, and so on. This has to be done for every file.
+## 2. sas7bdat files:
+If you have the sas7bdat files already rename them like in option (1). The naming convention is [letter of the file type] + “file” + [release year minus 2000]. So if you have the D file of the 2012 release, then the file has to be named `DFILE12.sas7bdat` (again, uppercase or lowercase does not matter). Other examples would be: `rfile6.sas7bdat`, `PFILE9.sas7bdat`, `Hfile10.sas7bdat`, and so on. This has to be done for every file.
 
 
 The folder structure is the same for the csv data loading codes (1) and the sas7bdat files (2). You have to have four different folders according to the file type. This means, one folder for all the D files, one for all the H files, one for all the R files and one for all the P files. Each folder contains either all the codes to load the csv files (1) or the sas7bdat files (2). 
