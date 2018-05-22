@@ -364,4 +364,368 @@ run;
 ```
 
 First it merges the household files h and d, and then it merges the person files p and r. Before it merges those two files, it creates a new variable that contains a sequence number for all persons. This has to be done for two reasons.
-First, there are countries which reassign their personal IDs. Second, in the 2015 release of EU-SILC, there is a harmonization between the ID variables of the cross-sectional and the longitudinal component. The macro also creates a data file containing only the cases where the entire household died, which is used in the next macro. In the end it creates the fully merged file called merge_all_work in the eusilc library.
+First, there are countries which reassign their personal IDs. Second, in the 2015 release of EU-SILC, there is a harmonization between the ID variables of the cross-sectional and the longitudinal component. The macro also creates a data file containing only the cases where the entire household died, which is used in the next macro. In the end it creates the fully merged file called `merge_all_work` in the eusilc library.
+
+# The %hhdeathfix Macro
+
+This macro is needed to correctly assign the vital status to a person when the entire household died. It requires no input from the user.
+
+Options: none
+
+Depends on: all previous macros and statements.
+
+Example: `%hhdeathfix`
+
+Code:
+
+```SAS
+%macro hhdeathfix();
+
+/* first fix the deaths where an entire household dies */
+	data household_deaths_IDs;
+set eusilc.household_deaths (rename = (year_survey = year_died));
+	by country hh_id;
+	year_survey = year_died - 1;
+	if first.hh_id;	
+	run;
+
+/* create a dataset for re-merging */
+proc sort data = eusilc.merge_all_work out = household_deaths_info;
+	by country hh_id year_survey ps_id;
+	run;
+
+/* merge the two datasets */
+/* adds the information of the year before */
+	data hh_to_replace;
+	merge	household_deaths_info
+		household_deaths_IDs (in = inD);
+	by country hh_id year_survey;
+	if inD;
+	run;
+
+/* select persons with ID and that are current household members */
+/* this is from the year before the household dies */
+	data hh_to_replace;
+	set hh_to_replace;
+	where ps_id ne . and rb110 in (1 2 3 4);
+	year_survey + 1;
+	db110 = 5;
+	run;
+
+/* sort */
+	proc sort data = hh_to_replace;
+	by Country HH_ID PS_ID Year_Survey;
+	run;
+
+	proc sort data = eusilc.merge_all_work;
+	by Country HH_ID PS_ID Year_Survey;
+	run;
+
+
+/* now use the created data to replace the cases where the entire household dies */
+	data eusilc.merge_all_work_mod;
+	merge	eusilc.merge_all_work (where = (db110 ne 5))
+		hh_to_replace;
+	by Country HH_ID PS_ID Year_Survey;
+	run;
+
+%mend hhdeathfix;
+```
+
+This macro creates an intermediate dataset containing information from the year before the household died, and adds this information to the persons residing in the household. 
+
+# The %dataproc Macro
+
+This macro also requires no input from the user. This macro deals with the various restriction of the EU-SILC UDB (compared to the original data), creates date variables and assigns a conclusive vital status indicator (`Died`) by merging the information of `DB110` and `RB110`.
+
+Options: none
+
+Depends on: all previous macros and statements.
+
+Example: `%dataproc`
+
+Code:
+
+```SAS
+%macro dataproc();
+
+	/*Add Perso_ID variable and create date Variables */ 
+	data merge_all_work_mod1;	
+	set eusilc.merge_all_work_mod;
+	if Country ne 'BE' then do;
+		
+		/*survey month*/
+		if pb100 = 1 then M_survey = 2;
+			else if pb100 = 2 then M_survey = 5;
+			else if pb100 = 3 then M_survey = 8;
+			else if pb100 = 4 then M_survey = 11;
+			else M_survey=.;
+
+		/*deathORmove month*/
+		if rb140 = 1 then M_deadORmove = 2;
+			else if rb140 = 2 then M_deadORmove = 5;
+			else if rb140 = 3 then M_deadORmove = 8;
+			else if rb140 = 4 then M_deadORmove = 11;
+			else M_deadORmove=.;
+
+/*add half a year to death or move. we assume the date of death or move is half a year after last interview */
+		if db110 in (3 4 5) then do;
+			if hb050 = 1 then M_deadORmove=8;
+			else if hb050 = 2 then M_deadORmove=11;
+			else if hb050 = 3 then M_deadORmove=2;
+			else if hb050 = 4 then M_deadORmove=5;
+			else M_deadORmove=.;
+			end;
+
+		/*birth month*/
+		if rb070 = 1 then M_birth = 2;
+			else if rb070 = 2 then M_birth = 5;
+			else if rb070 = 3 then M_birth = 8;
+			else if rb070 = 4 then M_birth = 11;
+			else M_birth=.;
+
+	end; /*BE only*/
+
+	else if Country eq 'BE' then do;
+
+		/*survey month*/
+		if pb100 = 1 then M_survey = 2;
+			else if pb100 = 2 then M_survey = 5;
+			else if pb100 = 3 then M_survey = 8;
+			else if pb100 = 4 then M_survey = 11;
+			else M_survey=.;
+
+		/*BE has full month data*/
+		M_deadORmove=rb140;
+
+		if db110 in (3 4 5) then do;
+			if hb050 = 1 then M_deadORmove=8;
+			else if hb050 = 2 then M_deadORmove=11;
+			else if hb050 = 3 then M_deadORmove=2;
+			else if hb050 = 4 then M_deadORmove=5;
+			else M_deadORmove=.;
+			end;
+
+		/*birth month*/
+		if rb070 = 1 then M_birth = 2;
+			else if rb070 = 2 then M_birth = 5;
+			else if rb070 = 3 then M_birth = 8;
+			else if rb070 = 4 then M_birth = 11;
+			else M_birth=.;
+	end;
+	run;
+
+
+
+	/*Create Variables*/ 
+	data merge_all_work_mod2;
+	set merge_all_work_mod1;
+
+	/*assume middle of quarter for survey date and birth date*/
+	Dat_Survey = mdy(M_survey, 15, pb110);
+	Dat_birth = mdy(M_birth, 15, rb080);
+
+/*assume middle of quarter for date of death or move; date between last interview and would be next interview*/
+	if rb110 in (5 6) then Dat_deadORmove = mdy(M_deadORmove, 15, rb150);
+			else if db110 in (3 4 5) AND hb050 in (3 4) then Dat_deadORmove = mdy(M_deadORmove, 15, hb060+1);
+			else if db110 in (3 4 5) then Dat_deadORmove = mdy(M_deadORmove, 15, hb060);
+			else Dat_deadORmove=.;
+		RUN; 
+
+
+	/*Rename Variables*/ 
+/*IE, MT, NL, SI and UK all do no provide the Month of Birth (RB070) at all. */ 
+/*We fix this by assuming the person lived half a year before the interview */ 
+/*Some other countries also have this problem but for far less cases. These get fixed with this as well */ 
+	data merge_all_work_mod3;
+	set merge_all_work_mod2 (rename=(rb090=Sex rx010=Age_Survey));
+
+	if Dat_birth=. then do;
+
+		if month(Dat_Survey) = 8 then do
+			Dat_birth=mdy(2 ,15, (year(Dat_Survey)-Age_Survey));
+			end;
+		else if month(Dat_Survey) = 11 then do;
+			Dat_birth=mdy(5, 15, (year(Dat_Survey)-Age_Survey));
+			end;
+		else if month(Dat_Survey) = 2 then do;
+Dat_birth=mdy(8, 15, (year(Dat_Survey)-Age_Survey-1));
+			end;
+		else if month(Dat_Survey) = 5 then do;
+Dat_birth=mdy(11, 15, (year(Dat_Survey)-Age_Survey-1));
+			end;
+
+	end;
+	else do;
+		calc_age = yrdif(Dat_birth, Dat_Survey, 'act/act');
+	end;
+
+	run;
+
+	/*Sort*/ 
+	proc sort data=merge_all_work_mod3 out=merge_all_work_mod4;
+	by PS_ID Year_Survey;
+	run;
+
+	/*Create Variables*/ 
+	data merge_all_work_mod5;
+	set merge_all_work_mod4;
+	by PS_ID;
+	Died=.;
+
+	if rb110=6 then Died = 1; 	/* died */
+	if rb110=5 then Died = -1; /* moved out or last interview if not contacted previous wave */
+if rb110=1 then Died = 0; 	/* current household member, was in HH prev wave */
+if rb110=2 then Died = 0; 	/* moved into this HH from other sample HH */
+if rb110=3 then Died = 0; 	/* moved into this HH from outside sample */
+	if rb110=4 then Died = 0; 	/* newly born into HH */
+	if rb110=7 then Died = 0; 	/* lived in HH for at least 3 months (inc ref per) not recorded in the register of this HH */
+
+	if last.PS_ID then do;
+		if db110=5 then Died=1;
+		else if db110 in (3 4) then Died=-1;
+		end;
+	RUN;
+
+	/*Create Variables*/ 
+	data merge_all_work_mod6;
+	set merge_all_work_mod5;
+	by PS_ID;
+	Dat_Death=.;
+	Dat_Cens=.;
+
+	if last.PS_ID then do;
+		if Died=1 then Dat_Death = Dat_deadORmove;
+		if Died=0 then Dat_Cens = Dat_Survey;
+		if Died=-1 then Dat_Cens = Dat_deadORmove;
+		end;
+	RUN;
+
+	/* Sort & save file */
+proc sort data=merge_all_work_mod6  out=eusilc.mortality_SILC_0;
+	by PS_ID Year_Survey;
+	Run;
+
+%mend dataproc;
+```
+
+If you are having memory trouble with your computer a work library deletion `proc datasets lib=work nolist kill; quit; run;` is probably needed before or after this step. 
+
+
+# The %infos Macro
+
+This macro requires parameter specification from you. In detail, you have to partition all your analytical variables (which you specified in the `%createdata` macro in the `vars=` statement) according to the point of measurement: 
+`firstvars=` for variables where the values should be measured at the beginning of the follow-up period (the first interview) and `lastvars=` for variables where the values should be measured at the end of the follow-up period (the last interview). Usually, one wants to measure covariates at the beginning of the follow-up period, but there may be reasons to measure (some) covariates at a later point. 
+> Note that some measurements may not be available at the last interview, for instance there is no household income when the entire household died.
+
+Options: 
+`firstvars=` the analytical variables which should be measured at the first interview, delimited by blanks.
+
+`lastvars=` the analytical variables which should be measured at the last interview, delimited by blanks.
+
+Depends on: all previous macros and statements.
+
+Examples: 
+`%infos(firstvars=PH020, lastvars=HY020)`
+
+`%infos(firstvars=PH020 HY020)`
+
+Code:
+
+```SAS
+%macro infos(firstvars=, lastvars=);
+		
+	/*create first entry for every person*/
+	data first (keep=PS_ID old_PS_ID calc_age Age_Survey Sex Dat_Survey Dat_birth Year_Survey Country &firstvars);
+	set eusilc.mortality_SILC_0;
+	by PS_ID;
+	if first.PS_ID;
+	RUN;
+
+	/*create last entry for every person*/
+	data last (keep= PS_ID Died Dat_Death Dat_Cens rb110 db110 &lastvars);
+	set eusilc.mortality_SILC_0;
+	by PS_ID;
+	if last.PS_ID;
+	Run;
+
+	/* merge first and last */
+	data eusilc.mortality_SILC_1;
+	merge first last;
+	by PS_ID;
+	RUN;
+
+%mend infos;
+```
+
+# The %dataproc2 Macro
+
+This is the last macro and requires no input from the user. It creates an output file which contains a time at risk variable (German = “`Verweildauer`”), which is essential for differential mortality analyses based on sample survey data. The file structure is given in the Output File Structure section.
+
+Options: none
+
+Examples: `%dataproc2`
+
+Code:
+
+```SAS
+%macro dataproc2();
+
+	/*add variable Verweildauer */
+	data mortality_SILC_2;
+	set eusilc.mortality_SILC_1;
+if Died=1 then Verweildauer = yrdif(Dat_Survey, Dat_Death, 'act/act');
+	else Verweildauer = yrdif(Dat_Survey, Dat_Cens, 'act/act');
+	if Verweildauer >0;
+	RUN;
+
+	/*compute new age variable*/
+	data mortality_SILC_agefix;
+	set mortality_SILC_2;
+	age=.;
+
+		if Age_Survey=. then age=int(calc_age);
+		else if Age_Survey=-1 then age=int(calc_age);
+		else if Age_Survey=-2 then age=int(calc_age);
+		else if Age_Survey=81 then age=int(calc_age);
+			else age=Age_Survey;
+
+	run;
+
+	/* LU has permanent panel. change to appropriate value */
+	data mortality_SILC_vdfix;
+	set mortality_SILC_agefix;
+	where (age between 16 and 79);
+	if Country = "FR" then do;
+		if Verweildauer < 9 then eligible = 1;
+		else eligible = 0;
+	end;
+	else if Country = "LU" then do;
+		if Verweildauer < &luyr then eligible = 1;
+		else eligible = 0;
+	end; 
+	else if  Country = "NO" then do;
+		if Verweildauer < 8 then eligible = 1;
+		else eligible = 0;
+	end;
+	else do;
+		if Verweildauer < 4 then eligible = 1;
+		else eligible = 0;
+	end;
+	if eligible = 1;
+	run;
+
+	data eusilc.SILC_full;
+set mortality_SILC_vdfix (drop= db110 rb110 Age_Survey calc_age eligible);
+	IF Died = -1 then Died = 0;
+	IF Dat_Death then dt_exit=Dat_Death;
+	IF Dat_Cens then dt_exit=Dat_Cens;
+format dt_exit Dat_Death Dat_Cens Dat_Survey Dat_Birth ddmmyy10.;
+	run;
+
+%mend dataproc2;
+```
+
+The output file is stored in your library and called `SILC_full.sas7bdat`. Additionally, a csv file is created by the `1_Application.sas` code.
+
+To successfully run the code, simply run the whole `0_Load Macros.sas` code and then proceed to alter the `1_Application.sas` code to your needs and run it too.
