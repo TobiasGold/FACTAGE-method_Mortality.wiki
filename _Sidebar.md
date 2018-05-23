@@ -22,4 +22,4 @@
 
 [[Appendix]]
 
-[[Contact & References]]
+[[Contact and References]]
