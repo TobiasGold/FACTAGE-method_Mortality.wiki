@@ -1,7 +1,7 @@
 # Editing EU-SILC UDB Longitudinal Data for Differential Mortality Analyses
 
 This Wiki is basically an online version of the pdf documentation provided along with the code.
-The "Code Execution Outline" section is basically a quick start guide and is useful for new and experienced users alike. The other sections provide explanations for each of the provided files.
+The "Code Execution Outline" section serves as a quick start guide and is useful for new and experienced users alike. The other sections provide explanations for each of the provided files.
 
 ## Preface
 This SAS code is a deliverable of the Fairer Active Ageing for Europe (FACTAGE) project. FACTAGE is exploring emerging inequalities associated with longer working lives. It is a Joint Programming Initiative - More Years Better Lives (MYBL) - project. Details on the project can be found on [www.factage.eu ](www.factage.eu). Details on the Joint Programming Initiative can be found on [www.jp-demographic.eu](www.jp-demographic.eu).
